@@ -243,7 +243,7 @@ const WINDOW_CONTENT_CLASS: Record<string, string> = {
 const CARD_TABS = ["Summary", "Name", "Home", "Business", "Personal", "Other", "Digital IDs"];
 
 const CONTACT_FIELDS: { label: string; value: string; href?: string }[] = [
-  { label: "E-Mail", value: "rakshaajeyarajah@gmail.com", href: "mailto:rakshaajeyarajah@gmail.com" },
+  { label: "E-Mail", value: "rakshaajey@gmail.com", href: "mailto:rakshaajey@gmail.com" },
   { label: "LinkedIn", value: "Rakshaa Jeyarajah", href: "https://www.linkedin.com/in/rakshaa-jeyarajah-880427250/" },
   { label: "GitHub", value: "RakshaaJey", href: "https://github.com/rakshaaJey" },
   { label: "X/Twitter", value: "SpaceRock", href: "https://x.com/sp4cer0ck?s=21&t=tc9N0VsXk2wx8TYMiyL5LQ" },
@@ -1807,7 +1807,7 @@ export function App() {
             </div>
 
             <div class="card-actions">
-              <a class="xp-button card-button" href="mailto:rakshaajeyarajah@gmail.com">
+              <a class="xp-button card-button" href="mailto:rakshaajey@gmail.com">
                 <u>S</u>end Mail
               </a>
               <a class="xp-button card-button" href="https://www.linkedin.com/in/rakshaa-jeyarajah-880427250/" target="_blank" rel="noopener noreferrer">

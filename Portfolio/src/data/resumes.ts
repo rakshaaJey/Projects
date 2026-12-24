@@ -33,7 +33,7 @@ export type Resume = {
 export const RESUME_NAME = "Rakshaa Jeyarajah";
 
 export const RESUME_CONTACT: { label: string; href: string }[] = [
-  { label: "rakshaajeyarajah@gmail.com", href: "mailto:rakshaajeyarajah@gmail.com" },
+  { label: "rakshaajey@gmail.com", href: "mailto:rakshaajey@gmail.com" },
   { label: "linkedin.com/in/rakshaa-jeyarajah", href: "https://www.linkedin.com/in/rakshaa-jeyarajah-880427250/" },
   { label: "github.com/rakshaaJey", href: "https://github.com/rakshaaJey" },
   { label: "rakshaa.site", href: "https://rakshaa.site" },

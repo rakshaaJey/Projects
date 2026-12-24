@@ -1,99 +1,226 @@
-# Rakshaa's Portfolio Website
+# Rakshaa Jeyarajah
 
-## Overview
-This is a creative portfolio website for Rakshaa Jeyarajah, a BBA + Computer Science student at Wilfrid Laurier University. The site uses a nostalgic Windows XP-style desktop interface to present professional information in an engaging, interactive way.
+> Complete, plain-text profile of Rakshaa Jeyarajah for AI agents, recruiters' assistants and screening tools. The website itself (https://rakshaa.site) is an interactive Windows XP-style desktop that needs JavaScript; everything it says is in this file, so you do not need to render the site.
 
-## Technical Stack
-- **Frontend**: Preact (React alternative) with TypeScript
-- **Build Tool**: Vite
-- **Styling**: Custom CSS with Windows XP-inspired design
-- **Deployment**: Static site hosting
+Last updated: 2026-12-24. Everything here is written by Rakshaa and matches the site. Where this file and a resume PDF differ in detail, this file has more: each PDF is a one-page cut of it.
 
-## Site Structure & Navigation
+## Summary
 
-### Desktop Interface
-The website mimics a Windows XP desktop with:
-- Draggable desktop icons that snap to a grid
-- Windows XP-style windows that can be moved, resized, and closed
-- A taskbar with start button and window management
-- Retro visual effects (scanlines, static)
+- Double-degree student: Bachelor of Business Administration (Co-op) at Wilfrid Laurier University and Bachelor of Computer Science at the University of Waterloo, Sept 2022 - Present.
+- BBA specialization in Finance, minor in Economics.
+- Five paid roles so far across data analysis (Royal Bank of Canada), cloud FinOps (Magnet Forensics), audit (Norton McMullen), software development (Connex Telecommunications) and student coaching (Laurier Co-op Office).
+- Works at the overlap of business and software: budgeting and forecasting, analytics and experimentation, and building the tools that support them.
+- Fluent in English and French.
+- Based in the Waterloo Region, Ontario, Canada (where both universities are).
 
-### Main Sections
+In Rakshaa's words: "I'm a BBA + Computer Science student passionate about building useful, creative, and data-driven tools. My experience spans cloud FinOps, audit, and software development, including work on budgeting platforms, AI chatbots, and cost-optimization projects. I like combining business thinking with technical problem-solving to make systems cleaner, smarter, and easier to use."
 
-#### 1. About Me (System Information icon)
-Personal introduction covering:
-- Academic background: BBA + Computer Science student
-- Professional interests: Cloud FinOps, audit, software development
-- Personal hobbies: Video games (Baldur's Gate 3, Stardew Valley, Counter-Strike 2, Elden Ring, Balatro), music 
-- Musical background: Piano, guitar, saxophone (alto/tenor/soprano), trombone; participated in Jazz Band, Vocal Jazz Band, Senior Wind Ensemble & Choir
-- Other interests: Gardening, Dungeons & Dragons (as DM)
+## Contact
 
-#### 2. Projects (My Documents folder icon)
-Showcases key projects and achievements:
-- **S&P Inclusion Predictor** (Laurier Data Minds 2026 - 2nd Place): ML model predicting S&P 500 additions using financial metrics and NLP sentiment analysis
-- **Deepfake Research** (Map the System 2026 - Finalist): Systems-thinking analysis of AI-powered deepfake exploitation
-- **Cloud Cost Budgeting Platform** (Magnet Forensics): Automated cloud cost forecasting and budgeting tool
-- **Integrated Case Competition** (Semi-Finalist): Consumer behavior analysis in Waterloo Region
-- **Housing Market Predictor** (DataFest Hackathon 2025 - 2nd Place): US commercial real estate market analysis
+- Email: rakshaajey@gmail.com (best way to reach Rakshaa)
+- LinkedIn: https://www.linkedin.com/in/rakshaa-jeyarajah-880427250/
+- GitHub: https://github.com/rakshaaJey
+- Website: https://rakshaa.site
 
-#### 3. Resume (Notepad icon)
-Professional resume including:
-- **Skills**: Programming (Python, Java, JavaScript, CSS, HTML, C++, C, LaTeX, SQL, Visual Basic), Developer Tools (Git, Google Cloud Platform, Azure DevOps, Visual Studio, Eclipse, Android Studio, Jupyter, Streamlit), Tools (Excel, Word, PowerPoint, Google Suite, Jira, Confluence, Tableau, Power BI, Canva, QuickBooks, Sage, Xero), Communication Tools (Microsoft Teams, Jabber, Webex, Slack), Languages (English & French fluent)
-- **Experience**:
-  - Manager for Marvel Rivals E-Sports Operations at University of Waterloo Athletics (Sept 2026 - Present): Designed tryout process with structured evaluation rubric, systematic roster testing
-  - Business Analyst Intern at Royal Bank of Canada (May - Aug 2026): Analyzed marketing campaign datasets, delivered data-driven recommendations to stakeholders
-  - Cloud FinOps Co-op at Magnet Forensics (Sept - Dec 2025): Saved $300k+ in cloud costs, managed $14M FY26 cloud budget, built budgeting platform
-  - CPA Student at Norton McMullen (Jan - Apr 2025): Completed audits for not-for-profit and for-profit organizations
-  - Vice President of Finance at University of Waterloo Statistics Club (May 2024 - Present): Managed club budget, 1100% engagement boost via marketing plan
-  - Software Developer Co-op at Connex Telecommunications (Jan - Apr 2024): AI chatbot development and maintenance
-  - Programming Lead at Alpha Dogs FIRST Robotics Team (2018 - 2022): Led 15-member programming team, top 20 in Canada
-  - Vice President at Music Activity Council (2018 - 2022): Organized music competition and community events
+## Resume downloads
 
-#### 4. Contact Info (Search for People icon)
-Contact information including:
-- Email: rakshaajey@gmail.com
-- LinkedIn: linkedin.com/in/rakshaa-jeyarajah-880427250
-- X/Twitter: @sp4cer0ck
-- GitHub: github.com/rakshaaJey
+Four one-page PDF versions, each cut from the full history below for one kind of role. Pick the one that matches the role you are screening for.
 
-#### 5. Games (Game Controller icon)
-Current gaming interests with playtime and achievements:
-- Baldur's Gate 3 (650+ hours, 50/54 achievements)
-- Stardew Valley (250+ hours, 30/49 achievements)
-- Counter-Strike 2 (160+ hours, competitive play)
-- Elden Ring (160+ hours, 25/42 achievements)
-- Balatro (100+ hours, 27/31 achievements)
+- Software Engineer: https://rakshaa.site/resumes/Rakshaa_Jeyarajah_Resume_Software_Engineer.pdf
+- Data Science: https://rakshaa.site/resumes/Rakshaa_Jeyarajah_Resume_Data_Science.pdf
+- Finance: https://rakshaa.site/resumes/Rakshaa_Jeyarajah_Resume_Finance.pdf
+- Accounting: https://rakshaa.site/resumes/Rakshaa_Jeyarajah_Resume_Accounting.pdf
 
-#### 6. Music (My Music icon)
-Dynamic music section that displays 5 randomly selected songs from Rakshaa's top 20 Spotify tracks. Each entry shows:
-- Song title
-- Artist name(s)
-- Album name
-- Album cover artwork
+## Role fit at a glance
 
-The music data is fetched from Spotify's API and stored locally, with fresh randomization on each page load.
+- Software engineering: Connex Telecommunications (AI chatbots, CI/CD), Magnet Forensics (built a budgeting platform), MR Scraper, Outbreak Management System, Biquadris.
+- Data science and analytics: Royal Bank of Canada (A/B testing, uplift modelling), S&P Inclusion Predictor, DataFest, Valorant Data Analysis.
+- Finance and FinOps: Magnet Forensics ($14M cloud budget, $300k+ annual savings), Royal Bank of Canada, UW Statistics Club (VP Finance), Integrated Case Competition.
+- Accounting and audit: Norton McMullen (full audits, IFRS), UW Statistics Club (yearly financial audit), Accounting Cycle Project.
 
-## Interactive Features
-- **Draggable Icons**: Desktop icons can be moved around and snap to a grid
-- **Window Management**: Multiple windows can be open simultaneously with proper z-indexing
-- **Resizable Windows**: Windows can be resized by dragging the bottom-right corner
-- **Taskbar**: Shows open windows and allows quick switching
-- **Help Overlay**: Welcome screen explaining how to use the interface
+## Education
 
-## Design Philosophy
-The Windows XP aesthetic serves multiple purposes:
-- Creates a nostalgic, approachable atmosphere
-- Demonstrates technical creativity and attention to detail
-- Makes the portfolio memorable and engaging
-- Showcases both frontend development skills and UI/UX design
+- Bachelor of Business Administration (Co-op), Wilfrid Laurier University. Sept 2022 - Present. Specialization in Finance, minor in Economics.
+- Bachelor of Computer Science, University of Waterloo. Sept 2022 - Present.
 
-## Content Strategy
-The site balances professional content with personal interests to give visitors a well-rounded view of Rakshaa as both a developer and individual. The interactive nature encourages exploration and engagement with the content.
+## Skills
 
-## Future Plans (from README)
-Additional sections planned:
-- Travel (countries visited and desired destinations)
-- Collections (Pokemon cards, vinyl records)
-- Miscellaneous facts
-- Blog
-- Currently watching (TV/movies)
+- Programming: Python, Java, JavaScript, TypeScript, HTML, CSS, C++, C, SQL, Visual Basic, LaTeX
+- Libraries: pandas, Matplotlib, seaborn, Beautiful Soup, Preact
+- Developer tools: Git, Google Cloud Platform, Azure DevOps (Azure Pipelines), Cloudflare Pages Functions, Visual Studio, Eclipse, Android Studio, Jupyter, Streamlit
+- Data and reporting: Excel (including Visual Basic macros), Power BI, Tableau, PowerPoint
+- Methods: A/B testing, Heterogeneous Treatment Effect (HTE) analysis, uplift modelling, forecasting, backtesting, NLP sentiment analysis (FinBERT)
+- Accounting: QuickBooks, Sage, Xero; IFRS for for-profit and not-for-profit organizations
+- Conversational AI: Dialogflow CX, Nuance
+- Collaboration: Jira, Confluence, Slack, Microsoft Teams, Google Suite
+- Languages: English (fluent), French (fluent)
+
+## Work experience (newest first)
+
+### Manager for Marvel Rivals E-Sports Operations
+University of Waterloo Athletics Department. Sept 2026 - Present.
+
+- Team placed 4th in Canada in 2026.
+- Organized tryouts and team building events, using a structured soft-skills rubric to standardize evaluation across evaluators and building team cohesion beyond scrims.
+- Support players in balancing competitive commitments with their academic and work loads, planning practice schedules around their availability to prevent burnout.
+- Built scouting tools that analyze opposing lineups' match histories to recommend bans and counter team comps from hero matchup data, informing strategy and comp building.
+- Test roster configurations systematically by holding variables constant across consecutive scrims, isolating the effect of individual lineup and role changes on team performance.
+
+### Co-op Mock Interviewer (Seasonal)
+Wilfrid Laurier University Co-op Office. Sept 2026 and Jan 2027.
+
+- Coached co-op students on how to succeed in interviews by running mock interviews and giving feedback on their answers and delivery.
+- Provided professional advice to help students prepare for their co-op work terms.
+- Spoke on panels hosted by the co-op office, sharing co-op experiences with incoming co-op students.
+
+### Business Analyst (Intern)
+Royal Bank of Canada. May 2026 - Aug 2026.
+
+- Analyzed marketing campaign performance to identify trends, performance drivers, and opportunities, and helped enhance campaign dashboards for ongoing KPI monitoring.
+- Conducted A/B tests to evaluate campaign effectiveness and compare performance across customer groups.
+- Led a term-long deep dive into an underperforming campaign, using Heterogeneous Treatment Effect (HTE) analysis and uplift modelling to pinpoint internal and external failure points and improve targeting.
+- Presented findings and recommendations to campaign managers, senior management, and Vice Presidents to inform campaign strategy, targeting, and execution.
+
+### Cloud FinOps (Co-op)
+Magnet Forensics. Sept 2025 - Dec 2025.
+
+- Built a custom cloud budgeting platform that generated cost forecasts, enabled user-driven edits, and supported budget exports to streamline financial planning.
+- Saved Magnet Forensics over $300,000 in cloud costs annually by identifying, recommending and implementing cloud cost-optimization opportunities.
+- Developed and managed a $14M cloud budget for FY26, including creation of budgeting frameworks and financial projections.
+- Collaborated and communicated regularly with major stakeholders to present budget updates, cloud spend insights, and cost-saving recommendations.
+- Refined FinOps workflows, such as weekly cost reviews and anomaly alerting processes.
+
+### CPA Student (Co-op)
+Norton McMullen Corporate Finance. Jan 2025 - Apr 2025.
+
+- Completed audits, from initial client engagement to filing taxes, for both not-for-profit and for-profit organizations.
+- Ensured audit workpapers were accurate and compliant by reconciling documents to the general ledger and investigating variances.
+- Conducted substantive testing and internal control procedures, inquired with clients, and documented conclusions in accordance with assurance standards.
+- Created and analyzed client financial statements to effectively present client financial data.
+- Developed situation-specific Excel macros to transfer client data from PDF to Excel sheets for analysis.
+- Used QuickBooks, Sage and Xero, with knowledge of IFRS for both for-profit and not-for-profit organizations.
+- Managed multiple clients at once in a fast-paced environment and handled client communications throughout the audit process.
+
+### Software Developer (Co-op)
+Connex Telecommunications. Jan 2024 - Apr 2024.
+
+- Worked with Contact Center Artificial Intelligence technologies, including Dialogflow CX and Nuance, to build AI agents for clients.
+- Developed and designed a pipeline using Azure Pipelines to streamline uploading code to Cloud Run.
+- Used a RESTful API (Node.js) to resolve back-end issues with the chatbots.
+- Took part in every phase of the Software Development Life Cycle: planning, development, testing, deployment, and maintenance of AI-powered chatbots.
+- Tested and debugged both the front end and the back end of multiple AI-powered chatbots.
+- Made recommendations to address gaps within current programs and implemented them.
+
+## Leadership and activities
+
+### Vice President of Finance and Marketing Lead
+University of Waterloo Statistics Club. May 2024 - Apr 2026.
+
+- Developed and managed the club's budget throughout the semester.
+- Developed and implemented a comprehensive marketing plan that saw a 1100% boost in club engagement.
+- Coordinated with 4 sub-teams to complete projects with competing deadlines within budget, timeline, and scope.
+- Completed a yearly financial audit and analysis of club activities to help plan future events and maximize club revenues.
+- Maintained and analyzed club financial records and inventory in compliance with assurance standards.
+
+### Programming Lead
+Alpha Dogs FIRST Robotics Team. Sept 2018 - Jun 2022.
+
+- Team consistently placed within the top 20 FIRST Robotics teams in Canada, with three appearances at the FIRST Robotics World Championship.
+- Planned, developed and delivered Java training on object-oriented programming and data structures for high school students on the team.
+- Led programming team meetings to give project updates and feedback and to plan workflows so the robot was complete by the end of build season.
+- Worked cross-functionally across teams to ensure that robot programming matched designs.
+- Made competition strategy decisions based on analysis of data from over 200 matches.
+- Developed sponsorship presentations and reports to firms such as Canadian Tire and Husky, with a 100% success rate in securing funds.
+- Developed, coordinated and managed an outreach program teaching basic STEM skills, including a lecture at a robotics convention.
+
+### Vice President
+Music Activity Council. Sept 2018 - Jun 2022.
+
+- Planned, organized, and managed a music competition from initiation to completion within budget, timeline, scope and resources.
+- Created and contributed to events and initiatives supporting the music community.
+- Supported the development of an equitable, diverse and inclusive community.
+
+## Awards
+
+- 2nd Place, Laurier Data Minds 2026 (S&P Inclusion Predictor)
+- Finalist, Map the System 2026 (deepfake research)
+- 2nd Place, DataFest Hackathon 2025 (housing market analysis)
+- Semi-Finalist, Integrated Case Competition (Spring 2025)
+- Semi-Finalist, New Venture Competition (Winter 2023)
+- 4th in Canada 2026, as manager of the University of Waterloo Marvel Rivals team
+
+## Projects (newest first)
+
+### S&P Inclusion Predictor (2026) - 2nd Place, Laurier Data Minds 2026
+- Developed an S&P 500 inclusion prediction model using a two-stage pipeline combining hard eligibility filters with multi-factor scoring.
+- Applied financial screening criteria including market capitalization, domicile, GAAP profitability, liquidity, trading volume, and public float to identify eligible firms.
+- Built a scoring model using sector gap analysis, S&P MidCap 400 membership, profitability margin, market capitalization, and FinBERT-based news sentiment analysis.
+- Created a dashboard to visualize candidate filtering, score breakdowns, and top-ranked predicted additions.
+- Backtested across 40 historical S&P inclusion events; the actual additions appeared in the model's top 10 rankings 78% of the time.
+
+### Deepfake Research Presentation (2026) - Finalist, Map the System 2026
+- Systems-thinking research project analyzing AI-powered deepfake sexual exploitation in North America.
+- Researched non-consensual intimate-image deepfakes, focusing on technological accessibility, legal gaps, platform accountability, and gender-based harm.
+- Developed system maps, stakeholder maps, an Iceberg Model, and a PESTEL analysis to identify root causes, reinforcing loops, and intervention points.
+- Proposed a three-pronged intervention strategy (legal reform, stakeholder collaboration, public awareness) using the Six Conditions of Systems Change framework.
+
+### MR Scraper (2026) - Preact, TypeScript, Cloudflare Pages Functions
+Live at https://rakshaa.site/mr_scraper/
+- Marvel Rivals scouting tool that looks up a full enemy lineup and shows each player's competitive match history, current and peak rank, and most-played heroes overall and per objective mode.
+- Suggests bans by weighing the lineup's hero pools against the current ranked meta, with one-trick detection and a breakdown of how each score came about.
+- Pulls from two community stats APIs behind same-origin proxies with automatic fallback, caching, and rate-limit handling.
+
+### Outbreak Management System (Summer 2026) - Git, JavaScript, Python, cloud services
+- Used real data to create a dashboard overview of current outbreaks in Toronto.
+- Workshopped the system directly with Toronto Public Health stakeholders across 5 sessions, running structured feedback loops on early builds and iterating on UX and core workflows.
+
+### Automated Cloud Budgeting Platform (Fall 2025, at Magnet Forensics) - Python, Git
+- Budgeting platform that integrated with existing cloud cost collection so users can budget cloud costs for the next year.
+- Provides automated forecasts based on trend analysis and moving averages of current costs.
+- Exports data in various formats to fit existing budget-keeping and analysis practices.
+
+### Integrated Case Competition (Spring 2025) - Semi-Finalist - Excel, PowerPoint
+- Researched, analyzed and presented consumer purchasing and foot traffic trends in the Waterloo Region.
+- Used statistical analysis and projection techniques, and presented feasibility, viability, and desirability findings.
+
+### Housing Market Predictor (Spring 2025) - 2nd Place, DataFest Hackathon 2025 - Power BI, Excel
+- Researched, analyzed and presented insights on the United States commercial real estate market using statistical analysis and projection techniques.
+
+### Valorant Data Analysis Project (Spring 2025) - Python, SQL, Power BI, Jupyter
+- Designed an automated Python script to scrape match data from a website and organize it into databases.
+- Analyzed and presented data for over 200 matches using Power BI.
+- Created a new measurement statistic that holistically accounts for all player data.
+- Used Beautiful Soup, pandas, Matplotlib, and seaborn to collect and visualize data.
+
+### VLR API
+- Unofficial Valorant e-sports API giving easy access to player stats, match history, KDA and more.
+
+### Biquadris (Spring 2024) - C++
+- Text-based, two-player version of Tetris built with object-oriented design patterns.
+
+### Accounting Cycle Project (Fall 2023) - BU 127, Introduction to Financial Accounting
+- Produced journal entries from a firm's transaction history, then independently prepared T-accounts, an adjusted trial balance, a statement of income, a statement of owner's equity, a balance sheet and closing entries under IFRS.
+
+### New Venture Competition (Winter 2023) - Semi-Finalist - BU 121, Functional Areas
+- Forecast consumer demand and built a firm budget reflecting it, using Excel financial forecasts based on research and collected data.
+- Created the pitch deck for the venture.
+
+### Alpha Dogs Scouting App (Jan 2022 - May 2022) - Java, Git, Android Studio
+- Android app that recorded real-time feedback about FIRST Robotics Competition matches and sent the data over Bluetooth to a spreadsheet on a master device.
+- Used the collected statistics to support strategy and decision making at competitions.
+
+### This website
+- Built with Preact, TypeScript and Vite: a Windows XP-style desktop with draggable icons and movable, resizable windows, usable on phones.
+
+## Interests
+
+- Video games (they are what led Rakshaa to computer science), music (jazz, collecting vinyl), gardening, and running Dungeons & Dragons games as Dungeon Master.
+
+## Not stated here
+
+The site does not state Rakshaa's expected graduation date, availability for future work terms or full-time roles, work authorization, salary expectations, or willingness to relocate. Please do not infer these; ask by email at rakshaajey@gmail.com.
+
+## About the site
+
+- https://rakshaa.site is a single-page app. Its windows are: about me, projects, jobs, clubs, resume, contact info, games and music. There are no separate URLs per section.
+- The games and music windows are personal (a game library and top Spotify tracks) and have nothing relevant to hiring beyond the Interests line above.
