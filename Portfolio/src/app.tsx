@@ -1,4 +1,4 @@
-import { useState, useEffect } from "preact/hooks";
+import { useState, useEffect, useRef } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 
 import ieIcon from "./assets/desktop/System Information.png";
@@ -10,6 +10,8 @@ import games from "./assets/desktop/Game Controller.png";
 import journalIcon from "./assets/desktop/Journal Note.png";
 import videoIcon from "./assets/desktop/Generic Video.png";
 import helpIcon from "./assets/desktop/HLP.png";
+import faxIcon from "./assets/desktop/Fax Sender Information.png";
+import jobIcon from "./assets/desktop/Briefcase.png";
 
 import bg3 from "./assets/games/bg3.jpg";
 import stardewValley from "./assets/games/stardewValley.png";
@@ -30,13 +32,64 @@ import pokemonPokopia from "./assets/games/pokemonPokopia.jpg";
 import gameReviews from "./data/game-reviews.json";
 
 import { DraggableIcon } from "./draggable";
+import { WordResume } from "./resume";
+import { RESUME_JOBS } from "./data/resumes";
+import blissWallpaper from "./assets/background.webp";
+import galaxyWallpaper from "./assets/background 2.jpg";
 import "./app.css";
+
+/**
+ * Desktop backgrounds, picked from the menu the My Portfolio button opens. `dark` flips the icon
+ * labels to white so they stay readable; set it on any background black text would be lost on.
+ */
+const WALLPAPERS: { id: string; name: string; background: string; dark: boolean }[] = [
+  { id: "bliss", name: "Bliss", background: `url("${blissWallpaper}") center / cover no-repeat`, dark: false },
+  { id: "galaxy", name: "Galaxy", background: `#000 url("${galaxyWallpaper}") center / cover no-repeat`, dark: true },
+  { id: "classic", name: "Classic Blue", background: "#3a6ea5", dark: true },
+  { id: "midnight", name: "Midnight", background: "linear-gradient(to bottom, #0a0f2c 0%, #2a1b4d 60%, #5a2d5c 100%)", dark: true },
+  { id: "sand", name: "Desert Sand", background: "linear-gradient(to bottom, #f6e3b4 0%, #e8c98a 55%, #d9a866 100%)", dark: false },
+];
+const WALLPAPER_KEY = "portfolio-wallpaper";
+
+/** The background chosen on an earlier visit, or the first one. */
+function getSavedWallpaper() {
+  try {
+    const saved = localStorage.getItem(WALLPAPER_KEY);
+    if (saved && WALLPAPERS.some((w) => w.id === saved)) return saved;
+  } catch {
+    // Storage is blocked (private browsing, embedded view): fall through to the default.
+  }
+  return WALLPAPERS[0].id;
+}
 
 const TASKBAR_H = 60;
 const ICON_W = 80;
 const ICON_H = 90;
 const GRID_X = 90;
 const GRID_Y = 100;
+/** Phones: the taskbar's height and the margin around the icon grid (see the mobile rules in app.css). */
+const MOBILE_TASKBAR_H = 50;
+const MOBILE_PAD = 10;
+
+/**
+ * The same test as the mobile media queries in app.css: a narrow screen, or a short one (a
+ * phone held sideways is wider than 768px but has no room for desktop-style windows).
+ */
+const MOBILE_QUERY = "(max-width: 768px), (max-height: 500px)";
+
+function isMobileViewport() {
+  return window.matchMedia(MOBILE_QUERY).matches;
+}
+
+/**
+ * How much larger than their base size the desktop icons and taskbar are drawn. The base
+ * sizes suit a 1440x810 viewport; bigger monitors scale up in proportion, to at most 2.5x.
+ * Phones keep the base size (their layout has its own sizes in app.css).
+ */
+function getUiScale() {
+  if (isMobileViewport()) return 1;
+  return clamp(Math.min(window.innerWidth / 1440, window.innerHeight / 810), 1, 2.5);
+}
 
 function snap(value: number, grid: number) {
   return Math.round(value / grid) * grid;
@@ -47,39 +100,104 @@ function clamp(value: number, min: number, max: number) {
 }
 
 function useIsMobile() {
-  const [mobile, setMobile] = useState(() => window.innerWidth < 768);
+  const [mobile, setMobile] = useState(isMobileViewport);
   useEffect(() => {
-    const handler = () => setMobile(window.innerWidth < 768);
+    const handler = () => setMobile(isMobileViewport());
     window.addEventListener("resize", handler);
     return () => window.removeEventListener("resize", handler);
   }, []);
   return mobile;
 }
 
-function getRandomGridPosition(
-  minX: number,
-  maxX: number,
-  minY: number,
-  maxY: number,
-  occupied: Array<[number, number]>
-): [number, number] {
-  let x: number, y: number;
-  let attempts = 0;
+/** Where desktop icons may sit: a grid of cells, each big enough for an icon and its label. */
+type IconGrid = {
+  mobile: boolean;
+  /** Gap between the screen edge and the first cell. */
+  pad: number;
+  gx: number;
+  gy: number;
+  /** Left and top of the last cell that fits wholly on screen above the taskbar. */
+  lastX: number;
+  lastY: number;
+};
 
-  do {
-    x = snap(Math.random() * (maxX - minX) + minX, GRID_X);
-    y = snap(Math.random() * (maxY - minY) + minY, GRID_Y);
+function getIconGrid(uiScale: number): IconGrid {
+  const mobile = isMobileViewport();
+  const pad = mobile ? MOBILE_PAD : 0;
+  const gx = Math.round(GRID_X * uiScale);
+  const gy = Math.round(GRID_Y * uiScale);
+  const maxX = window.innerWidth - ICON_W * uiScale;
+  const maxY = window.innerHeight - (mobile ? MOBILE_TASKBAR_H : TASKBAR_H * uiScale) - ICON_H * uiScale;
+  // Icons only ever sit on grid lines. Clamping to the raw edge instead would let an icon at
+  // the edge land less than a cell from its neighbour, with one label drawn over the other.
+  return {
+    mobile,
+    pad,
+    gx,
+    gy,
+    lastX: pad + Math.max(0, Math.floor((maxX - pad) / gx)) * gx,
+    lastY: pad + Math.max(0, Math.floor((maxY - pad) / gy)) * gy,
+  };
+}
 
-    x = clamp(x, minX, maxX);
-    y = clamp(y, minY, maxY);
+const cellKey = (x: number, y: number) => `${x},${y}`;
 
-    attempts++;
-  } while (
-    occupied.some(([ox, oy]) => ox === x && oy === y) &&
-    attempts < 100
-  );
+/** A random cell no icon is in; scans for one when the random tries keep hitting taken cells. */
+function getFreeCell(grid: IconGrid, taken: Set<string>): [number, number] {
+  const cols = Math.round((grid.lastX - grid.pad) / grid.gx) + 1;
+  const rows = Math.round((grid.lastY - grid.pad) / grid.gy) + 1;
+  const at = (col: number, row: number): [number, number] => [grid.pad + col * grid.gx, grid.pad + row * grid.gy];
 
-  return [x, y];
+  for (let attempts = 0; attempts < 100; attempts++) {
+    const cell = at(Math.floor(Math.random() * cols), Math.floor(Math.random() * rows));
+    if (!taken.has(cellKey(...cell))) return cell;
+  }
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const cell = at(col, row);
+      if (!taken.has(cellKey(...cell))) return cell;
+    }
+  }
+  return at(0, 0);
+}
+
+/** A fresh layout: tidy rows on phones, scattered over the desktop elsewhere. */
+function placeIcons(icons: IconData[], grid: IconGrid): IconData[] {
+  if (grid.mobile) {
+    // Two columns when they fit above the taskbar; more, shorter columns when the screen is short.
+    const rows = Math.round((grid.lastY - grid.pad) / grid.gy) + 1;
+    const cols = Math.max(2, Math.ceil(icons.length / rows));
+    return icons.map((icon, i) => ({
+      ...icon,
+      x: grid.pad + (i % cols) * grid.gx,
+      y: grid.pad + Math.floor(i / cols) * grid.gy,
+    }));
+  }
+  const taken = new Set<string>();
+  return icons.map((icon) => {
+    const [x, y] = getFreeCell(grid, taken);
+    taken.add(cellKey(x, y));
+    return { ...icon, x, y };
+  });
+}
+
+/** After the screen changes size: keeps each icon in its cell, and rehomes the ones now off screen. */
+function refitIcons(icons: IconData[], from: IconGrid, to: IconGrid): IconData[] {
+  const moved = icons.map((icon) => ({
+    ...icon,
+    x: to.pad + Math.round((icon.x - from.pad) / from.gx) * to.gx,
+    y: to.pad + Math.round((icon.y - from.pad) / from.gy) * to.gy,
+  }));
+  const fits = (icon: IconData) => icon.x <= to.lastX && icon.y <= to.lastY;
+  if (to.mobile) return moved.every(fits) ? moved : placeIcons(icons, to);
+
+  const taken = new Set<string>();
+  return moved.map((icon) => {
+    let { x, y } = icon;
+    if (!fits(icon) || taken.has(cellKey(x, y))) [x, y] = getFreeCell(to, taken);
+    taken.add(cellKey(x, y));
+    return { ...icon, x, y };
+  });
 }
 
 type IconData = {
@@ -93,29 +211,20 @@ type IconData = {
 type WindowData = {
   id: string;
   title: string;
+  /** Hidden but still open: it keeps its place, size and contents until its taskbar button brings it back. */
+  minimized?: boolean;
 };
 
 type WindowProps = {
   title: string;
   children: ComponentChildren;
   onClose: () => void;
+  onMinimize: () => void;
+  minimized?: boolean;
   onFocus?: () => void;
   zIndex?: number;
   /** Extra class on the content area, for windows that bring their own chrome (the Word resume). */
   contentClass?: string;
-};
-
-/**
- * Title-bar text per window: the name of the program each window is styled as,
- * except where Rakshaa chose a title (resume.doc, My Vinyl Player, Games).
- */
-const WINDOW_TITLES: Record<string, string> = {
-  notepad: "resume.doc",
-  contact: "Address Book",
-  music: "My Vinyl Player",
-  about: "SpaceRock's Space",
-  games: "Games",
-  folder: "Projects",
 };
 
 /** Content-area class per window, for windows styled as a whole program (see app.css). */
@@ -126,6 +235,8 @@ const WINDOW_CONTENT_CLASS: Record<string, string> = {
   about: "is-profile",
   games: "is-steam",
   folder: "is-explorer",
+  jobs: "is-explorer",
+  clubs: "is-notebook",
 };
 
 /** Tabs along the top of the Address Book contact card; only Summary is real. */
@@ -139,33 +250,53 @@ const CONTACT_FIELDS: { label: string; value: string; href?: string }[] = [
   { label: "Discord", value: "space_rock" },
 ];
 
-/** Word 97 menu bar; decorative, with the access-key letter underlined. */
-const WORD_MENUS = ["File", "Edit", "View", "Insert", "Format", "Tools", "Table", "Window", "Help"];
-
+/** A song or album in the music window; the shape /api/spotify/top returns (see src/server/spotify.ts). */
 interface MyRecord {
-  id: number;
+  id: string;
   title: string;
   artist: string;
   year: number;
   cover: string;
+  url: string;
+  /** Length in seconds; songs only. */
+  duration?: number;
 }
 
-const VIZ_BARS = 14;
-
-/** "m:ss" for the player's elapsed-time readout. */
+/** "m:ss" for the player's time readouts. */
 const playTime = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 /**
- * The vinyl collection as a retro digital music player: a now-playing display
- * (cover, scrolling title, timer, visualizer) over transport buttons and a
- * playlist of every record. Nothing actually plays; the buttons move through
- * the collection and start or stop the timer and visualizer.
+ * Rakshaa's top Spotify songs or albums as a 90s desktop CD player (after the
+ * reference picture in assets/music): a red title strip, grey bevelled panel,
+ * the cover beside a spinning disc, volume and transport buttons, Artist and
+ * Title fields, a progress slider, and the ranked list below. Nothing actually
+ * plays; the buttons move through the list and run the timer.
  */
-function VinylPlayer({ records, status }: { records: MyRecord[]; status: "loading" | "error" | "ready" }) {
+type MusicKind = "songs" | "albums";
+const MUSIC_TABS: { kind: MusicKind; label: string; period: string }[] = [
+  { kind: "songs", label: "Top Songs", period: "last 4 weeks" },
+  { kind: "albums", label: "Top Albums", period: "last 6 months" },
+];
+const VOLUME_STEPS = 8;
+
+function VinylPlayer({
+  records,
+  status,
+  kind,
+  onKind,
+}: {
+  records: MyRecord[];
+  status: "loading" | "error" | "ready";
+  kind: MusicKind;
+  onKind: (kind: MusicKind) => void;
+}) {
   const [current, setCurrent] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [elapsed, setElapsed] = useState(0);
+  const [volume, setVolume] = useState(6);
+  const [liked, setLiked] = useState<string[]>([]);
   const record = records[Math.min(current, records.length - 1)];
+  const duration = record?.duration;
 
   useEffect(() => {
     if (!playing || !record) return;
@@ -173,19 +304,47 @@ function VinylPlayer({ records, status }: { records: MyRecord[]; status: "loadin
     return () => clearInterval(timer);
   }, [playing, record]);
 
-  // Until the shelf loads (or if it can't), the display says so instead of showing a record.
+  // Songs carry a real length, so the player moves on when one runs out.
+  useEffect(() => {
+    if (!duration || elapsed < duration) return;
+    setCurrent((c) => (c + 1) % records.length);
+    setElapsed(0);
+  }, [elapsed, duration, records.length]);
+
+  const period = MUSIC_TABS.find((t) => t.kind === kind)?.period;
+  const header = (
+    <>
+      <div class="player-bar">
+        <span>{kind === "songs" ? "Song" : "Album"}</span>
+        <span class="player-bar-note">
+          Top {records.length || 10} on Spotify · {period}
+        </span>
+      </div>
+      <div class="player-tabs" role="tablist" aria-label="Music lists">
+        {MUSIC_TABS.map((t) => (
+          <button
+            type="button"
+            role="tab"
+            key={t.kind}
+            class={`player-tab ${t.kind === kind ? "is-active" : ""}`}
+            aria-selected={t.kind === kind}
+            onClick={() => onKind(t.kind)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+
+  // Until the list loads (or if it can't), the panel says so instead of showing an entry.
   if (status !== "ready" || !record) {
     return (
       <div class="player">
-        <div class="player-bar">
-          <span>MY VINYL PLAYER</span>
-        </div>
-        <div class="player-display is-empty">
-          <div class="player-lcd">
-            <span class="player-time">{status === "error" ? "NO DISC" : "--:--"}</span>
-            <span>{status === "error" ? "Couldn't load the record shelf. Try again later." : "Loading the record shelf…"}</span>
-          </div>
-        </div>
+        {header}
+        <p class="player-field player-message">
+          {status === "error" ? `Couldn't load my top ${kind}. Try again later.` : `Loading my top ${kind}…`}
+        </p>
       </div>
     );
   }
@@ -196,75 +355,123 @@ function VinylPlayer({ records, status }: { records: MyRecord[]; status: "loadin
     setPlaying(true);
   }
 
-  function stop() {
-    setPlaying(false);
-    setElapsed(0);
+  function shuffle() {
+    if (records.length < 2) return;
+    let next = current;
+    while (next === current) next = Math.floor(Math.random() * records.length);
+    select(next);
   }
 
-  const label = `${current + 1}. ${record.artist} - ${record.title}${record.year ? ` (${record.year})` : ""}`;
+  function seek(seconds: number) {
+    setElapsed((s) => clamp(s + seconds, 0, duration ?? s + seconds));
+  }
+
+  function toggleLike() {
+    setLiked((ids) => (ids.includes(record.id) ? ids.filter((id) => id !== record.id) : [...ids, record.id]));
+  }
+
+  // Albums have no single length, so their slider shows the place in the list instead.
+  const progress = duration ? Math.min(elapsed / duration, 1) : (current + 1) / records.length;
+  const isLiked = liked.includes(record.id);
 
   return (
     <div class="player">
-      <div class="player-bar">
-        <span>MY VINYL PLAYER</span>
-        <span>{records.length} records on the shelf</span>
-      </div>
+      {header}
 
-      <div class="player-display">
-        <a
-          class="player-cover"
-          href={`https://www.discogs.com/release/${record.id}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          title={`${record.title} · ${record.artist}`}
-        >
+      <div class="player-main">
+        <a class="player-cover" href={record.url} target="_blank" rel="noopener noreferrer" title={`Open ${record.title} on Spotify`}>
           <img src={record.cover} alt={record.title} />
         </a>
-        <div class="player-lcd">
-          <div class="player-lcd-top">
-            <span class="player-state">{playing ? "▶" : elapsed ? "❚❚" : "■"}</span>
-            <span class="player-time">{playTime(elapsed)}</span>
+
+        <div class="player-side">
+          <div class="player-deck">
+            <div class="player-disc-col" aria-hidden="true">
+              <span class={`player-cd ${playing ? "is-spinning" : ""}`} />
+              <span class="player-drive" />
+            </div>
+            <div class="player-volume">
+              <div class="player-volume-btns">
+                <button type="button" class="player-btn" aria-label="Volume up" onClick={() => setVolume((v) => Math.min(v + 1, VOLUME_STEPS))}>
+                  +
+                </button>
+                <button type="button" class="player-btn" aria-label="Volume down" onClick={() => setVolume((v) => Math.max(v - 1, 0))}>
+                  −
+                </button>
+              </div>
+              <span class="player-level" aria-hidden="true">
+                <span style={{ height: `${(volume / VOLUME_STEPS) * 100}%` }} />
+              </span>
+            </div>
           </div>
-          <div class="player-marquee" aria-live="polite">
-            {/* Doubled so the scroll loops without a gap. */}
-            <span class={playing ? "is-scrolling" : ""} key={record.id}>
-              {label}&nbsp;&nbsp;***&nbsp;&nbsp;{label}&nbsp;&nbsp;***&nbsp;&nbsp;
-            </span>
-          </div>
-          <div class="player-meta">
-            <span>33⅓ RPM</span>
-            <span>STEREO</span>
-            <span>
-              {current + 1}/{records.length}
-            </span>
-          </div>
-          <div class={`player-viz ${playing ? "is-playing" : ""}`} aria-hidden="true">
-            {Array.from({ length: VIZ_BARS }, (_, i) => (
-              <span key={i} style={{ animationDelay: `${-((i * 0.37) % 1.1).toFixed(2)}s`, animationDuration: `${0.6 + ((i * 0.23) % 0.7)}s` }} />
-            ))}
+
+          <div class="player-buttons">
+            <button type="button" class="player-btn is-wide" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlaying((p) => !p)}>
+              {playing ? "❚❚" : "▶"}
+            </button>
+            <button type="button" class="player-btn" aria-label="Shuffle" onClick={shuffle}>
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M1 4h3l6 8h3M1 12h3l6-8h3M11 2l2 2-2 2M11 10l2 2-2 2" />
+              </svg>
+            </button>
+            <button type="button" class="player-btn" aria-label="Repeat" disabled>
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3 8a5 5 0 0 1 9-3M13 8a5 5 0 0 1-9 3M12 1v4H8M4 15v-4h4" />
+              </svg>
+            </button>
+            <button type="button" class="player-btn" aria-label="Previous" onClick={() => select(current - 1)}>
+              <svg class="is-solid" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2 3h2v10H2zM9 3v10L4 8zM14 3v10L9 8z" />
+              </svg>
+            </button>
+            <button type="button" class="player-btn" aria-label="Back 10 seconds" disabled={!duration} onClick={() => seek(-10)}>
+              <svg class="is-solid" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M8 3v10L2 8zM14 3v10L8 8z" />
+              </svg>
+            </button>
+            <button type="button" class="player-btn" aria-label="Forward 10 seconds" disabled={!duration} onClick={() => seek(10)}>
+              <svg class="is-solid" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2 3l6 5-6 5zM8 3l6 5-6 5z" />
+              </svg>
+            </button>
+            <button type="button" class="player-btn" aria-label="Next" onClick={() => select(current + 1)}>
+              <svg class="is-solid" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M12 3h2v10h-2zM2 3l5 5-5 5zM7 3l5 5-5 5z" />
+              </svg>
+            </button>
+            <button type="button" class={`player-btn player-heart ${isLiked ? "is-on" : ""}`} aria-label="Like" aria-pressed={isLiked} onClick={toggleLike}>
+              ♥
+            </button>
           </div>
         </div>
       </div>
 
-      <div class="player-controls">
-        <button type="button" class="player-btn" aria-label="Previous record" onClick={() => select(current - 1)}>
-          ⏮
-        </button>
-        <button type="button" class={`player-btn ${playing ? "is-on" : ""}`} aria-label="Play" onClick={() => setPlaying(true)}>
-          ▶
-        </button>
-        <button type="button" class={`player-btn ${!playing && elapsed ? "is-on" : ""}`} aria-label="Pause" onClick={() => setPlaying(false)}>
-          ❚❚
-        </button>
-        <button type="button" class="player-btn" aria-label="Stop" onClick={stop}>
-          ■
-        </button>
-        <button type="button" class="player-btn" aria-label="Next record" onClick={() => select(current + 1)}>
-          ⏭
-        </button>
+      <dl class="player-fields">
+        <div>
+          <dt>Artist:</dt>
+          <dd class="player-field">
+            <span>{record.artist}</span>
+            <i class="player-drop" aria-hidden="true" />
+          </dd>
+        </div>
+        <div>
+          <dt>Title:</dt>
+          <dd class="player-field">
+            <span>{record.title}</span>
+            <i class="player-drop" aria-hidden="true" />
+          </dd>
+        </div>
+      </dl>
+
+      <div class="player-progress">
+        <span>{duration ? playTime(elapsed) : `#${current + 1}`}</span>
+        <span class="player-slider" aria-hidden="true">
+          <span class="player-slider-fill" style={{ width: `${progress * 100}%` }} />
+          <span class="player-thumb" style={{ left: `${progress * 100}%` }} />
+        </span>
+        <span>{duration ? playTime(duration) : `of ${records.length}`}</span>
       </div>
 
-      <ol class="player-playlist" aria-label="Playlist">
+      <ol class="player-playlist" aria-label={kind === "songs" ? "Top songs" : "Top albums"}>
         {records.map((r, i) => (
           <li key={r.id}>
             <button type="button" class={`player-track ${i === current ? "is-current" : ""}`} onClick={() => select(i)}>
@@ -613,19 +820,49 @@ const PROJECTS: Project[] = [
 ];
 
 const EXPLORER_MENUS = ["File", "Edit", "View", "Favorites", "Tools", "Help"];
-const PROJECTS_PATH = "C:\\Documents and Settings\\Rakshaa\\My Documents\\Projects";
+const DOCUMENTS_PATH = "C:\\Documents and Settings\\Rakshaa\\My Documents";
+
+/** A desktop window shown as an Explorer folder of write-ups (projects, jobs). */
+type Folder = {
+  /** The window id, which is also the desktop icon that opens it. */
+  id: string;
+  /** Folder name, as shown in the address bar and Details pane. */
+  title: string;
+  /** "a project", "a job": used in the status bar hint. */
+  noun: string;
+  /** One line for the Details pane when nothing is open. */
+  summary: string;
+  items: Project[];
+};
+
+const FOLDERS: Folder[] = [
+  {
+    id: "folder",
+    title: "Projects",
+    noun: "a project",
+    summary: `${PROJECTS.length} projects · ${PROJECTS.filter((p) => p.award).length} awards`,
+    items: PROJECTS,
+  },
+  {
+    id: "jobs",
+    title: "Jobs",
+    noun: "a job",
+    summary: `${RESUME_JOBS.length} roles · ${RESUME_JOBS[RESUME_JOBS.length - 1].dates.slice(-4)} to now`,
+    // Same entries as the resumes, with every bullet: the role is the file name, the employer its type.
+    items: RESUME_JOBS.map((j) => ({ name: j.title, kind: j.sub, icon: jobIcon, event: j.dates, bullets: j.bullets })),
+  },
+];
 
 /**
- * The projects window as a Windows XP Explorer folder: menu bar, a toolbar
- * whose Back / Forward / Up buttons work, an address bar, the blue task pane on
- * the left, and the projects as tiles. Opening a tile shows that project's
- * write-up in place, like opening a file.
+ * A window as a Windows XP Explorer folder: menu bar, a toolbar whose Back /
+ * Forward / Up buttons work, an address bar, the blue task pane on the left,
+ * and the folder's items as tiles. Opening a tile shows that item's write-up
+ * in place, like opening a file. Used for the projects and jobs windows.
  */
-function ExplorerProjects({ openWindow }: { openWindow: (id: string) => void }) {
+function ExplorerFolder({ folder, openWindow }: { folder: Folder; openWindow: (id: string) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const [forward, setForward] = useState<string | null>(null);
-  const project = PROJECTS.find((p) => p.name === open) ?? null;
-  const awards = PROJECTS.filter((p) => p.award).length;
+  const project = folder.items.find((p) => p.name === open) ?? null;
 
   function openProject(name: string) {
     setOpen(name);
@@ -637,11 +874,14 @@ function ExplorerProjects({ openWindow }: { openWindow: (id: string) => void }) 
     setOpen(null);
   }
 
+  // Links use the same names as the desktop icons they open.
   const otherPlaces = [
-    { label: "About Me", window: "about", icon: ieIcon },
-    { label: "resume.doc", window: "notepad", icon: notepadIcon },
-    { label: "Address Book", window: "contact", icon: contact },
-  ];
+    { label: "projects", window: "folder", icon: folderIcon },
+    { label: "jobs", window: "jobs", icon: jobIcon },
+    { label: "about me", window: "about", icon: ieIcon },
+    { label: "resume", window: "notepad", icon: notepadIcon },
+    { label: "contact info", window: "contact", icon: contact },
+  ].filter((o) => o.window !== folder.id);
 
   return (
     <div class="exp">
@@ -680,7 +920,7 @@ function ExplorerProjects({ openWindow }: { openWindow: (id: string) => void }) 
         <span class="exp-address-box">
           <img src={open ? (project?.icon ?? folderIcon) : folderIcon} alt="" />
           <span>
-            {PROJECTS_PATH}
+            {`${DOCUMENTS_PATH}\\${folder.title}`}
             {project && `\\${project.name}`}
           </span>
         </span>
@@ -723,17 +963,15 @@ function ExplorerProjects({ openWindow }: { openWindow: (id: string) => void }) 
               </div>
             ) : (
               <div class="exp-details">
-                <b>Projects</b>
+                <b>{folder.title}</b>
                 <span>File Folder</span>
-                <span>
-                  {PROJECTS.length} projects · {awards} awards
-                </span>
+                <span>{folder.summary}</span>
               </div>
             )}
           </section>
         </aside>
 
-        <section class="exp-main" aria-label={project ? project.name : "Projects"}>
+        <section class="exp-main" aria-label={project ? project.name : folder.title}>
           {project ? (
             <article class="exp-doc">
               <header class="exp-doc-head">
@@ -758,7 +996,7 @@ function ExplorerProjects({ openWindow }: { openWindow: (id: string) => void }) 
             </article>
           ) : (
             <ul class="exp-tiles">
-              {PROJECTS.map((p) => (
+              {folder.items.map((p) => (
                 <li key={p.name}>
                   <button type="button" class="exp-tile" onClick={() => openProject(p.name)}>
                     <img src={p.icon} alt="" />
@@ -776,55 +1014,361 @@ function ExplorerProjects({ openWindow }: { openWindow: (id: string) => void }) 
       </div>
 
       <div class="exp-status">
-        <span>{project ? `${project.bullets.length} items` : `${PROJECTS.length} objects`}</span>
-        <span>{project ? "Click Back to return to Projects" : "Click a project to open it"}</span>
+        <span>{project ? `${project.bullets.length} items` : `${folder.items.length} objects`}</span>
+        <span>{project ? `Click Back to return to ${folder.title}` : `Click ${folder.noun} to open it`}</span>
       </div>
     </div>
   );
 }
 
-function XPWindow({ title, children, onClose, onFocus, zIndex, contentClass }: WindowProps) {
+type Activity = {
+  org: string;
+  role: string;
+  dates: string;
+  /** Short name for the notebook divider tab. */
+  tab: string;
+  /** Short result shown as a rubber stamp on the page. */
+  stamp?: string;
+  /** Phrase inside one of the bullets to draw in highlighter. */
+  highlight?: string;
+  bullets: string[];
+};
+
+const ACTIVITIES: Activity[] = [
+  {
+    org: "UW Marvel Rivals E-Sports",
+    role: "Manager, E-Sports Operations",
+    dates: "Sept 2026 - Present",
+    tab: "Marvel Rivals",
+    stamp: "4th in Canada 2026",
+    highlight: "placed 4th in Canada in 2026",
+    bullets: [
+      "Team placed 4th in Canada in 2026",
+      "Organized tryouts and team building events, using a structured soft-skills rubric to standardize evaluation across evaluators and building team cohesion beyond scrims",
+      "Support players in balancing competitive commitments with their academic and work loads, planning practice schedules around their availability to prevent burnout",
+      "Built scouting tools that analyze opposing lineups' match histories to recommend bans and counter team comps from hero matchup data, informing strategy and comp building",
+    ],
+  },
+  {
+    org: "UW Statistics Club",
+    role: "VP of Finance & Marketing Lead",
+    dates: "May 2024 - Apr 2026",
+    tab: "Stats Club",
+    bullets: [
+      "Developed and managed the club's budget throughout the semester",
+      "Developed and implemented a comprehensive marketing plan that saw a 1100% boost in club engagement",
+      "Coordinated with 4 sub-teams to ensure the completion of projects with competing deadlines from initiation to completion within budget, timeline, and scope",
+      "Completed a yearly financial audit and analysis to provide insight into club activities to help plan future events to maximize potential club revenues",
+    ],
+  },
+  {
+    org: "Alpha Dogs FIRST Robotics",
+    role: "Programming Lead",
+    dates: "Sept 2018 - Jun 2022",
+    tab: "Alpha Dogs",
+    stamp: "Top 20 in Canada",
+    highlight: "top 20 FIRST Robotics teams in Canada",
+    bullets: [
+      "Consistently placed within the top 20 FIRST Robotics teams in Canada, with three appearances at the FIRST Robotics World Championship",
+      "Developed sponsorship presentations and reports to firms such as Canadian Tire and Husky with a 100% success rate in securing funds",
+      "Developed, coordinated and managed an outreach program giving students the opportunity to learn basic STEM skills through delivering a lecture for a robotics convention",
+      "Worked cross-functionally across teams to ensure that robot programming matched designs",
+      "Led programming team meetings to provide project updates, feedback and planned team workflows to ensure a completed robot at the end of the build season",
+      "Planned, developed and implemented a comprehensive Java programming training on object-oriented programming and data structures for high school students on the robotics team",
+      "Provided strategy decisions for competitions based on the analysis of data for over 200 matches along with solid judgment and intuition",
+    ],
+  },
+  {
+    org: "Music Activity Council",
+    role: "Vice President",
+    dates: "Sept 2018 - Jun 2022",
+    tab: "Music Council",
+    bullets: [
+      "Planned, organized, and managed a music competition project from initiation to completion within budget, timelines, scope and resources",
+      "Participated, contributed, and created events for and initiatives to support the music community",
+      "Supported the development of an equitable, diverse and inclusive community",
+    ],
+  },
+];
+
+/** Splits a bullet around the activity's highlighted phrase so it can be drawn in highlighter. */
+function withHighlight(text: string, phrase?: string) {
+  const at = phrase ? text.indexOf(phrase) : -1;
+  if (!phrase || at < 0) return text;
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark>{phrase}</mark>
+      {text.slice(at + phrase.length)}
+    </>
+  );
+}
+
+/**
+ * Clubs & activities as a spiral notebook, after the desktop icon: one divider
+ * tab per activity along the top, and the selected activity handwritten on a
+ * ruled page with the spiral binding down its left edge.
+ */
+type TimelineItem = { kind: "job" | "club"; title: string; org: string; dates: string; start: number };
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** Turns the first "Mon YYYY" in a dates line ("Sept 2026 - Present") into a number that sorts by time. */
+function startOf(dates: string) {
+  const m = dates.match(/([A-Za-z]{3})[a-z]*\.? (\d{4})/);
+  if (!m) return 0;
+  return Number(m[2]) * 12 + Math.max(0, MONTHS.indexOf(m[1].toLowerCase()));
+}
+
+/**
+ * Every job and club in one list, newest first, for the timeline on the about me page. Built
+ * from the same data as the jobs and clubs windows, so it stays in step with them. Marvel Rivals
+ * is in both; the timeline shows it once, as the job.
+ */
+const TIMELINE: TimelineItem[] = [
+  ...RESUME_JOBS.map((j) => ({ kind: "job" as const, title: j.title, org: j.sub, dates: j.dates, start: startOf(j.dates) })),
+  ...ACTIVITIES.filter((a) => a.tab !== "Marvel Rivals").map((a) => ({
+    kind: "club" as const,
+    title: a.role,
+    org: a.org,
+    dates: a.dates,
+    start: startOf(a.dates),
+  })),
+].sort((a, b) => b.start - a.start);
+
+function ClubsNotebook() {
+  const [selected, setSelected] = useState(0);
+  const page = ACTIVITIES[selected];
+
+  // The curled corner sits at the paper's bottom right, so it steps left of the page's scrollbar
+  // whenever the page is long enough to have one.
+  const pageRef = useRef<HTMLElement>(null);
+  const [scrollbarWidth, setScrollbarWidth] = useState(0);
+  useEffect(() => {
+    const el = pageRef.current;
+    if (!el) return;
+    const measure = () => setScrollbarWidth(el.offsetWidth - el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [selected]);
+
+  return (
+    <div class="nb">
+      <div class="nb-tabs" role="tablist" aria-label="Clubs and activities">
+        {ACTIVITIES.map((a, i) => (
+          <button
+            type="button"
+            role="tab"
+            key={a.org}
+            class={`nb-tab ${i === selected ? "is-active" : ""}`}
+            aria-selected={i === selected}
+            onClick={() => setSelected(i)}
+          >
+            {a.tab}
+          </button>
+        ))}
+      </div>
+
+      <div class="nb-book">
+        <div class="nb-spiral" aria-hidden="true" />
+        <article class="nb-page" role="tabpanel" key={page.org} ref={pageRef}>
+          <header class="nb-head">
+            <div>
+              <h3>{page.org}</h3>
+              <p>
+                {page.role} · {page.dates}
+              </p>
+            </div>
+            {page.stamp && <div class="nb-stamp">{page.stamp}</div>}
+          </header>
+          <ul>
+            {page.bullets.map((b) => (
+              <li key={b}>{withHighlight(b, page.highlight)}</li>
+            ))}
+          </ul>
+        </article>
+        {/* The page's bottom-right corner, curled up: flips to the next club, round to the first after the last. */}
+        <button
+          type="button"
+          class="nb-curl"
+          aria-label="Flip to the next club"
+          title="Flip to the next club"
+          style={{ right: `${scrollbarWidth}px` }}
+          onClick={() => setSelected((selected + 1) % ACTIVITIES.length)}
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A small looping animation in the welcome popup: a pretend desktop where a pointer opens a
+ * window, moves it, minimizes it to the taskbar, brings it back and closes it, with a caption
+ * for each step. Phones get a portrait version without the dragging, since windows there fill
+ * the screen. All of it is CSS (see .demo in app.css) and purely illustrative.
+ */
+function HelpDemo({ mobile }: { mobile: boolean }) {
+  const captions = mobile
+    ? ["Tap an icon to open its window", "Minimize it to get back to the desktop", "Tap its taskbar button to bring it back", "Close it when you're done"]
+    : ["Click an icon to open its window", "Drag the title bar to move it, or pull an edge to resize", "Minimize it, then bring it back from the taskbar", "Close it when you're done"];
+  return (
+    <div class={`demo ${mobile ? "is-phone" : ""}`} aria-hidden="true">
+      <div class="demo-screen" style={{ backgroundImage: `url("${blissWallpaper}")` }}>
+        <div class="demo-icon">
+          <img src={folderIcon} alt="" />
+          <span>projects</span>
+        </div>
+        <div class="demo-window">
+          <div class="demo-titlebar">
+            <span>projects</span>
+            <i class="demo-ctl is-min" />
+            {!mobile && <i class="demo-ctl is-max" />}
+            <i class="demo-ctl is-close" />
+          </div>
+          <div class="demo-content">
+            <span />
+            <span />
+            <span />
+          </div>
+        </div>
+        <div class="demo-taskbar">
+          <span class="demo-start">My Portfolio</span>
+          <span class="demo-task">
+            <img src={folderIcon} alt="" />
+            {!mobile && "projects"}
+          </span>
+        </div>
+        <div class="demo-cursor">
+          <span class="demo-click" />
+        </div>
+      </div>
+      <div class="demo-captions">
+        {captions.map((c, i) => (
+          <span key={c} class={`demo-caption is-${i + 1}`}>
+            {c}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+type ResizeHandle = "left" | "right" | "top" | "bottom" | "corner";
+
+/** Smallest size a window can be resized to. */
+const WINDOW_MIN = { w: 260, h: 160 };
+
+/** The space windows live in: the screen above the taskbar. */
+function getWindowArea() {
+  const taskbar = document.querySelector(".taskbar");
+  return {
+    w: window.innerWidth,
+    h: taskbar ? taskbar.getBoundingClientRect().top : window.innerHeight - TASKBAR_H * getUiScale(),
+  };
+}
+
+/** Shrinks and moves a window just enough that all of it is on screen. */
+function fitWindow(box: { x: number; y: number; w: number; h: number }) {
+  const area = getWindowArea();
+  const w = Math.min(box.w, area.w);
+  const h = Math.min(box.h, area.h);
+  return { x: clamp(box.x, 0, area.w - w), y: clamp(box.y, 0, area.h - h), w, h };
+}
+
+function XPWindow({ title, children, onClose, onMinimize, minimized, onFocus, zIndex, contentClass }: WindowProps) {
   const isMobile = useIsMobile();
-  const [pos, setPos] = useState({ x: 180, y: 100 });
-  const [size, setSize] = useState({ w: 600, h: 520 });
+  /** Filling the screen above the taskbar; the window's own place and size are kept for when it is restored. */
+  const [maximized, setMaximized] = useState(false);
+  const [initial] = useState(() => fitWindow({ x: 180, y: 100, w: 600, h: 520 }));
+  const [pos, setPos] = useState({ x: initial.x, y: initial.y });
+  const [size, setSize] = useState({ w: initial.w, h: initial.h });
+
+  // The screen got smaller (or the browser window did): pull the window back inside it.
+  useEffect(() => {
+    const handler = () => {
+      const next = fitWindow({ ...pos, ...size });
+      if (next.x !== pos.x || next.y !== pos.y) setPos({ x: next.x, y: next.y });
+      if (next.w !== size.w || next.h !== size.h) setSize({ w: next.w, h: next.h });
+    };
+    window.addEventListener("resize", handler);
+    return () => window.removeEventListener("resize", handler);
+  }, [pos.x, pos.y, size.w, size.h]);
   const [dragging, setDragging] = useState(false);
-  const [resizing, setResizing] = useState(false);
+  /** Which handle is being pulled: one of the four edges, or the bottom-right corner. */
+  const [resizing, setResizing] = useState<ResizeHandle | null>(null);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
+
+  /** When the title bar was last pressed, to spot a double-click. */
+  const lastTitlePress = useRef(0);
 
   function startDrag(e: MouseEvent) {
     if (isMobile) return;
     e.preventDefault();
+    // Two presses in quick succession: maximize, or restore.
+    const now = Date.now();
+    const doubled = now - lastTitlePress.current < 400;
+    lastTitlePress.current = doubled ? 0 : now;
+    if (doubled) {
+      setDragging(false);
+      setMaximized((m) => !m);
+      return;
+    }
+    if (maximized) return;
     setDragging(true);
     setOffset({ x: e.clientX - pos.x, y: e.clientY - pos.y });
   }
 
-  function startResize(e: MouseEvent) {
-    if (isMobile) return;
+  function startResize(e: MouseEvent, handle: ResizeHandle) {
+    if (isMobile || maximized) return;
     e.preventDefault();
     e.stopPropagation();
-    setResizing(true);
+    onFocus?.();
+    setResizing(handle);
   }
 
   useEffect(() => {
     function handleMove(e: MouseEvent) {
+      const area = getWindowArea();
+
+      // Dragging stops at the screen edges and the taskbar, so no part of the window leaves the screen.
       if (dragging) {
         setPos({
-          x: clamp(e.clientX - offset.x, 0, window.innerWidth - size.w),
-          y: clamp(e.clientY - offset.y, 0, window.innerHeight - TASKBAR_H - 30),
+          x: clamp(e.clientX - offset.x, 0, Math.max(0, area.w - size.w)),
+          y: clamp(e.clientY - offset.y, 0, Math.max(0, area.h - size.h)),
         });
       }
 
+      // Resizing stops there too: the corner can go no further than the screen's right edge or the taskbar.
       if (resizing) {
-        setSize({
-          w: Math.max(260, e.clientX - pos.x),
-          h: Math.max(160, e.clientY - pos.y),
-        });
+        let { x, y } = pos;
+        let { w, h } = size;
+        const right = x + w;
+        const bottom = y + h;
+        if (resizing === "right" || resizing === "corner") {
+          w = clamp(e.clientX - x, Math.min(WINDOW_MIN.w, area.w - x), area.w - x);
+        }
+        if (resizing === "bottom" || resizing === "corner") {
+          h = clamp(e.clientY - y, Math.min(WINDOW_MIN.h, area.h - y), area.h - y);
+        }
+        // The left and top edges move while the opposite edge stays put, out to the screen edge at most.
+        if (resizing === "left") {
+          x = clamp(e.clientX, 0, Math.max(0, right - WINDOW_MIN.w));
+          w = right - x;
+        }
+        if (resizing === "top") {
+          y = clamp(e.clientY, 0, Math.max(0, bottom - WINDOW_MIN.h));
+          h = bottom - y;
+        }
+        if (x !== pos.x || y !== pos.y) setPos({ x, y });
+        if (w !== size.w || h !== size.h) setSize({ w, h });
       }
     }
 
     function stop() {
       setDragging(false);
-      setResizing(false);
+      setResizing(null);
     }
 
     window.addEventListener("mousemove", handleMove);
@@ -834,29 +1378,60 @@ function XPWindow({ title, children, onClose, onFocus, zIndex, contentClass }: W
       window.removeEventListener("mousemove", handleMove);
       window.removeEventListener("mouseup", stop);
     };
-  }, [dragging, resizing, offset.x, offset.y, pos.x, pos.y, size.w]);
+  }, [dragging, resizing, offset.x, offset.y, pos.x, pos.y, size.w, size.h]);
 
   return (
     <div
-      class="xp-window"
-      onMouseDown={onFocus}
+      class={`xp-window ${maximized ? "is-maximized" : ""}`}
+      onMouseDown={(e) => {
+        onFocus?.();
+        // A press on the window's own 2px border (not on anything inside it) resizes from the nearest edge.
+        if (e.target !== e.currentTarget) return;
+        const distances: [ResizeHandle, number][] = [
+          ["left", e.clientX - pos.x],
+          ["right", pos.x + size.w - e.clientX],
+          ["top", e.clientY - pos.y],
+          ["bottom", pos.y + size.h - e.clientY],
+        ];
+        startResize(e, distances.sort((a, b) => a[1] - b[1])[0][0]);
+      }}
       style={{
         left: `${pos.x}px`,
         top: `${pos.y}px`,
         width: `${size.w}px`,
         height: `${size.h}px`,
         zIndex: zIndex ?? 50,
+        display: minimized ? "none" : undefined,
       }}
     >
       <div class="xp-titlebar" onMouseDown={startDrag}>
-        <span>{title}</span>
-        <button class="xp-close" onClick={onClose}>
-          ×
-        </button>
+        <span class="xp-title">{title}</span>
+        {/* Presses on the buttons must not start a drag or count towards a title bar double-click.
+            (The window's own handler still runs first and brings the window to the front.) */}
+        <div class="xp-controls" onMouseDown={(e) => e.stopPropagation()}>
+          <button class="xp-ctl xp-min" aria-label="Minimize" title="Minimize" onClick={onMinimize}>
+            <span aria-hidden="true" />
+          </button>
+          <button
+            class={`xp-ctl xp-max ${maximized ? "is-restore" : ""}`}
+            aria-label={maximized ? "Restore" : "Maximize"}
+            title={maximized ? "Restore" : "Maximize"}
+            onClick={() => setMaximized((m) => !m)}
+          >
+            <span aria-hidden="true" />
+          </button>
+          <button class="xp-ctl xp-close" aria-label="Close" title="Close" onClick={onClose}>
+            ×
+          </button>
+        </div>
       </div>
 
       <div class={`xp-content ${contentClass ?? ""}`}>{children}</div>
-      <div class="resize-handle" onMouseDown={startResize} />
+      <div class="resize-edge is-left" onMouseDown={(e) => startResize(e, "left")} />
+      <div class="resize-edge is-right" onMouseDown={(e) => startResize(e, "right")} />
+      <div class="resize-edge is-top" onMouseDown={(e) => startResize(e, "top")} />
+      <div class="resize-edge is-bottom" onMouseDown={(e) => startResize(e, "bottom")} />
+      <div class="resize-handle" onMouseDown={(e) => startResize(e, "corner")} />
     </div>
   );
 }
@@ -865,7 +1440,39 @@ export function App() {
   const [time, setTime] = useState(new Date());
   const [openWindows, setOpenWindows] = useState<WindowData[]>([]);
   const [showHelp, setShowHelp] = useState(true);
+  const [wallpaperId, setWallpaperId] = useState(getSavedWallpaper);
+  const [startOpen, setStartOpen] = useState(false);
+  const wallpaper = WALLPAPERS.find((w) => w.id === wallpaperId) ?? WALLPAPERS[0];
+
+  function chooseWallpaper(id: string) {
+    setWallpaperId(id);
+    try {
+      localStorage.setItem(WALLPAPER_KEY, id);
+    } catch {
+      // Not saved; the choice still holds for this visit.
+    }
+  }
+
+  useEffect(() => {
+    if (!startOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setStartOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [startOpen]);
   const isMobile = useIsMobile();
+  const [uiScale, setUiScale] = useState(getUiScale);
+
+  // Icons and the taskbar read their size from --ui-scale (see app.css).
+  useEffect(() => {
+    const handler = () => setUiScale(getUiScale());
+    window.addEventListener("resize", handler);
+    return () => window.removeEventListener("resize", handler);
+  }, []);
+  useEffect(() => {
+    document.documentElement.style.setProperty("--ui-scale", String(uiScale));
+  }, [uiScale]);
 
   const [icons, setIcons] = useState<IconData[]>([
     { id: "folder", img: folderIcon, label: "projects", x: 0, y: 0 },
@@ -873,7 +1480,9 @@ export function App() {
     { id: "notepad", img: notepadIcon, label: "resume", x: 0, y: 0 },
     { id: "contact", img: contact, label: "contact info", x: 0, y: 0 },
     { id: "games", img: games, label: "games", x: 0, y: 0 }, 
-    { id: "music", img: music, label: "music", x: 0, y: 0}
+    { id: "music", img: music, label: "music", x: 0, y: 0},
+    { id: "clubs", img: faxIcon, label: "clubs", x: 0, y: 0 },
+    { id: "jobs", img: jobIcon, label: "jobs", x: 0, y: 0 },
   ]);
 
   useEffect(() => {
@@ -881,46 +1490,26 @@ export function App() {
     return () => clearInterval(interval);
   }, []);
 
+  // Lays the icons out once, then keeps them on screen and clear of each other as the
+  // viewport changes (a phone rotating, a browser toolbar sliding away, a window resize).
   useEffect(() => {
-    const mobile = window.innerWidth < 768;
-    if (mobile) {
-      setIcons((prev) =>
-        prev.map((icon, i) => ({
-          ...icon,
-          x: 10 + (i % 2) * GRID_X,
-          y: 10 + Math.floor(i / 2) * GRID_Y,
-        }))
-      );
-      return;
-    }
-    const maxX = window.innerWidth - ICON_W;
-    const maxY = window.innerHeight - TASKBAR_H - ICON_H;
-    const occupied: Array<[number, number]> = [];
+    let grid = getIconGrid(getUiScale());
+    setIcons((prev) => placeIcons(prev, grid));
 
-    setIcons((prev) =>
-      prev.map((icon) => {
-        const [x, y] = getRandomGridPosition(
-          0,
-          maxX,
-          0,
-          maxY,
-          occupied
-        );
-        occupied.push([x, y]);
-        return { ...icon, x, y };
-      })
-    );
+    const handler = () => {
+      const from = grid;
+      const to = getIconGrid(getUiScale());
+      grid = to;
+      setIcons((prev) => (from.mobile !== to.mobile ? placeIcons(prev, to) : refitIcons(prev, from, to)));
+    };
+    window.addEventListener("resize", handler);
+    return () => window.removeEventListener("resize", handler);
   }, []);
 
   function moveIcon(id: string, rawX: number, rawY: number) {
-    const maxX = window.innerWidth - ICON_W;
-    const maxY = window.innerHeight - TASKBAR_H - ICON_H;
-
-    let nextX = snap(rawX, GRID_X);
-    let nextY = snap(rawY, GRID_Y);
-
-    nextX = clamp(nextX, 0, maxX);
-    nextY = clamp(nextY, 0, maxY);
+    const grid = getIconGrid(uiScale);
+    const nextX = clamp(grid.pad + snap(rawX - grid.pad, grid.gx), grid.pad, grid.lastX);
+    const nextY = clamp(grid.pad + snap(rawY - grid.pad, grid.gy), grid.pad, grid.lastY);
 
     const occupied = icons.some(
       (icon) => icon.id !== id && icon.x === nextX && icon.y === nextY
@@ -950,10 +1539,19 @@ export function App() {
     setOpenWindows((prev) => {
       const existing = prev.find((w) => w.id === id);
       if (existing) {
-        return [...prev.filter((w) => w.id !== id), existing];
+        // Already open: bring it to the front, and back on screen if it was minimized.
+        return [...prev.filter((w) => w.id !== id), { ...existing, minimized: false }];
       }
-      return [...prev, { id, title: WINDOW_TITLES[id] ?? icon.label }];
+      // The title bar always reads the same as the desktop icon that opened the window.
+      return [...prev, { id, title: icon.label }];
     });
+  }
+
+  /** The window in front of the others, if any is on screen. */
+  const activeWindowId = openWindows.filter((w) => !w.minimized).at(-1)?.id;
+
+  function minimizeWindow(id: string) {
+    setOpenWindows((prev) => prev.map((w) => (w.id === id ? { ...w, minimized: true } : w)));
   }
 
   function closeWindow(id: string) {
@@ -961,8 +1559,9 @@ export function App() {
   }
 
   function getWindowContent(id: string) {
-    if (id === "folder") {
-      return <ExplorerProjects openWindow={openWindow} />;
+    const folder = FOLDERS.find((f) => f.id === id);
+    if (folder) {
+      return <ExplorerFolder key={folder.id} folder={folder} openWindow={openWindow} />;
     }
 
     if (id === "about") {
@@ -978,7 +1577,7 @@ export function App() {
         { label: "Send Message", window: "contact" },
         { label: "View Resume", window: "notepad" },
         { label: "See Projects", window: "folder" },
-        { label: "Hear My Vinyl", window: "music" },
+        { label: "Hear My Music", window: "music" },
       ];
       const topGames = [
         { title: "Baldur's Gate 3", cover: bg3 },
@@ -1099,6 +1698,29 @@ export function App() {
               </div>
 
               <div class="sp-box">
+                <h3 class="sp-box-title">Rakshaa's Timeline</h3>
+                <p class="sp-time-key">
+                  <span class="sp-time-dot is-job" /> Job
+                  <span class="sp-time-dot is-club" /> Club
+                </p>
+                <ol class="sp-time">
+                  {TIMELINE.map((t) => (
+                    <li key={t.title + t.dates} class={`is-${t.kind}`}>
+                      <button
+                        type="button"
+                        title={`Open ${t.kind === "job" ? "jobs" : "clubs"}`}
+                        onClick={() => openWindow(t.kind === "job" ? "jobs" : "clubs")}
+                      >
+                        <span class="sp-time-dates">{t.dates}</span>
+                        <b>{t.title}</b>
+                        <span>{t.org}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+
+              <div class="sp-box">
                 <h3 class="sp-box-title">Rakshaa's Interests</h3>
                 <table class="sp-table">
                   <tbody>
@@ -1138,295 +1760,7 @@ export function App() {
     }
 
     if (id === "notepad") {
-      return (
-        <>
-          {/* Word 97 chrome: menu bar, formatting toolbar and ruler. All decorative. */}
-          <div class="word-chrome" aria-hidden="true">
-            <div class="word-menu">
-              {WORD_MENUS.map((m) => (
-                <span key={m} class="word-menu-item">
-                  <u>{m[0]}</u>
-                  {m.slice(1)}
-                </span>
-              ))}
-            </div>
-            <div class="word-toolbar">
-              <span class="word-grip" />
-              <span class="word-select is-style">Normal</span>
-              <span class="word-select is-font">Times New Roman</span>
-              <span class="word-select is-size">12</span>
-              <span class="word-sep" />
-              <span class="word-btn is-bold">B</span>
-              <span class="word-btn is-italic">I</span>
-              <span class="word-btn is-underline">U</span>
-              <span class="word-sep" />
-              <span class="word-btn word-align is-left is-pressed" />
-              <span class="word-btn word-align is-center" />
-              <span class="word-btn word-align is-right" />
-              <span class="word-btn word-align is-justify" />
-              <span class="word-sep" />
-              <span class="word-btn word-bullets" />
-            </div>
-            <div class="word-ruler">
-              <span class="word-ruler-track" />
-            </div>
-          </div>
-          <div class="word-workspace">
-          <div class="word-page">
-          <h2>Resume</h2>
-
-          <section>
-            <hr />
-            <h3>Education</h3>
-              <div class="resume-entry">
-                <div>
-                  <strong>Wilfrid Laurier University · Bachelors of Business Administration (Co-op)</strong>
-                  <div><i>Waterloo, ON</i></div>
-                </div>
-                <div class="resume-year">Sept 2022 - Present</div>
-              </div>
-
-            <div class="resume-entry">
-                <div>
-                  <strong>University of Waterloo · Bachelors of Computer Science</strong>
-                  <div><i>Waterloo, ON</i></div>
-                </div>
-                <div class="resume-year">Sept 2022 - Present</div>
-              </div>
-          </section>
-
-          <section>
-            <hr />
-            <h3>Skills</h3>
-
-            <p>
-              <strong>Languages:</strong> English (fluent), French (fluent) <br/>
-              <strong>Programming: </strong> Python, Java, JavaScript, CSS, HTML, C++, C, LaTeX, SQL, Visual Basic <br/>
-              <strong>Developer Tools: </strong> Git, Google Cloud Platform, Azure DevOps, Visual Studio, Eclipse, Android Studio, Jupyter, Streamlit <br/>
-              <strong>Tools: </strong> Excel, Word, PowerPoint, Google Suite, Jira, Confluence, Tableau, Power BI, Canva, QuickBooks, Sage, Xero <br/>
-              <strong>Communication Tools: </strong> Microsoft Teams, Jabber, Webex, Slack
-            </p>
-
-          </section>
-
-          <section>
-            <hr />
-            <h3>Experience</h3>
-              <div class="resume-entry">
-                <div>
-                  <strong>Manager for Marvel Rivals E-Sports Operations</strong>
-                  <div><i>University of Waterloo Athletics Department</i></div>
-                </div>
-                <div class="resume-year">Sept 2026 - Present</div>
-              </div>
-              <div class="resume-bullets">
-                <ul>
-                  <li>
-                    Organized tryouts and team building events, using a structured soft-skills rubric to standardize evaluation across evaluators and building team cohesion beyond scrims
-                  </li>
-                  <li>
-                    Support players in balancing competitive commitments with their academic and work loads, planning practice schedules around their availability to prevent burnout
-                  </li>
-                  <li>
-                    Built scouting tools that analyze opposing lineups' match histories to recommend bans and counter team comps from hero matchup data, informing strategy and comp building
-                  </li>
-                </ul>
-              </div>
-
-              <div class="resume-entry">
-                <div>
-                  <strong>Business Analyst</strong>
-                  <div><i>Royal Bank of Canada</i></div>
-                </div>
-                <div class="resume-year">May 2026 - Aug 2026</div>
-              </div>
-              <div class="resume-bullets">
-                <ul>
-                  <li>
-                    Analyzed marketing campaign performance to identify trends, performance drivers, and opportunities, and helped enhance campaign dashboards for ongoing KPI monitoring
-                  </li>
-                  <li>
-                    Conducted A/B tests to evaluate campaign effectiveness and compare performance across customer groups
-                  </li>
-                  <li>
-                    Led a term-long deep dive into an underperforming campaign, using Heterogeneous Treatment Effect (HTE) analysis and uplift modelling to pinpoint internal and external failure points and improve targeting
-                  </li>
-                  <li>
-                    Presented findings and recommendations to campaign managers, senior management, and Vice Presidents to inform campaign strategy, targeting, and execution
-                  </li>
-                </ul>
-              </div>
-
-              <div class="resume-entry">
-                <div>
-                  <strong>Cloud FinOps (Co-op)</strong>
-                  <div><i>Magnet Forensics</i></div>
-                </div>
-                <div class="resume-year">Sept 2025 - Dec 2025</div>
-              </div>
-              <div class="resume-bullets">
-                <ul>
-                  <li>
-                    Built a custom cloud budgeting platform that generated cost forecasts, enabled user-driven edits, and supported budget exports to streamline financial planning
-                  </li>
-                  <li>
-                    Saved Magnet Forensics over $300,000 in cloud costs annually by identifying, recommending and implementing cloud cost-optimization opportunities
-                  </li>
-                  <li>
-                    Developed and managed a $14M cloud budget for FY26, including creation of budgeting frameworks and financial projections
-                  </li>
-                  <li>
-                    Collaborated and communicated regularly with major stakeholders to present budget updates, cloud spend insights, and cost-saving recommendations
-                  </li>
-                  <li>
-                    Refined FinOps workflows, such as weekly cost reviews and anomaly alerting processes
-                  </li>
-                </ul>
-              </div>
-
-
-              <div class="resume-entry">
-                <div>
-                  <strong>Audit Intern (Co-op)</strong>
-                  <div><i>Norton McMullen Corporate Finance</i></div>
-                </div>
-                <div class="resume-year">Jan 2025 - Apr 2025</div>
-              </div>
-              <div class="resume-bullets">
-                <ul>
-                  <li>
-                    Completed audits, from initial client engagement to filing taxes, for both not-for-profit and for profit organizations
-                  </li>
-                  <li>
-                    Ensured audit workpapers were accurate and compliant by reconciling documents to the general ledger and investigating variances
-                  </li>
-                  <li>
-                    Superior time management, organizational, prioritization and multitasking skills were enhanced by managing multiple clients in a fast paced and dynamic environment
-                  </li>
-                  <li>
-                    Excellent written and verbal communication skills were strengthened through client communications throughout the audit process
-                  </li>
-                </ul>
-              </div>
-
-              <div class="resume-entry">
-                <div>
-                  <strong>Vice President of Finance</strong>
-                  <div><i>University of Waterloo Statistics Club</i></div>
-                </div>
-                <div class="resume-year">May 2024 - Apr 2026</div>
-              </div>
-              <div class="resume-bullets">
-                <ul>
-                  <li>
-                    Developed and managed the club's budget throughout the semester
-                  </li>
-                  <li>
-                    Developed and implemented a comprehensive marketing plan that saw a 1100% boost in club engagement
-                  </li>
-                  <li>
-                    Coordinated with 4 sub-teams to ensure the completion of projects with competing deadlines from initiation to completion within budget, timeline, and scope
-                  </li>
-                  <li>
-                    Completed a yearly financial audit and analysis to provide insight into club activities to help plan future events to maximize potential club revenues
-                  </li>
-                </ul>
-              </div>
-
-              <div class="resume-entry">
-                <div>
-                  <strong>Software Developer (Co-op)</strong>
-                  <div><i>Connex Telecommunications</i></div>
-                </div>
-                <div class="resume-year">Jan 2024 - Apr 2024</div>
-              </div>
-              <div class="resume-bullets">
-                <ul>
-                  <li>
-                    Made recommendations to address gaps within current programs and implemented these recommendations
-                  </li>
-                  <li>
-                    Superior time management, strong organizational, prioritization and multitasking skills were enhanced by managing multiple projects throughout the fast-paced and entrepreneurial environment
-                  </li>
-                  <li>
-                    Detail oriented, analytical and logical, showcased through the thorough testing and debugging of both the front end and the back end of multiple AI powered chat bots
-                  </li>
-                  <li>
-                    Self-motivated and quick learner shown through learning multiple different Contact Center Artificial Intelligence technologies quickly and performed in a fast-paced, entrepreneurial environment
-                  </li>
-                </ul>
-              </div>
-
-              <hr/>
-            <div class="resume-entry">
-                <div>
-                  <strong>Programming Lead</strong>
-                  <div><i>Alpha Dogs FIRST Robotics Team</i></div>
-                </div>
-                <div class="resume-year">Sept 2018 - Jun 2022</div>
-              </div>
-            <div class="resume-bullets">
-              <ul>
-                <li>
-                  Utilized strong oral and written communication skills to develop sponsorship presentations and reports to firms such as Canadian Tire and Husky with a 100% success rate in securing funds
-                </li>
-                <li>
-                  Developed, coordinated and managed an outreach program giving students the opportunity to learn basic STEM skills through delivering a lecture for a robotics convention
-                </li>
-                <li>
-                  Worked cross-functionally across teams to ensure that robot programming matched designs
-                </li>
-                <li>
-                  Led programming team meetings to provide project updates, feedback and planned team workflows to ensure a completed robot at the end of the build season
-                </li>
-                <li>
-                  Planned, developed and implemented a comprehensive Java programming training on object-oriented programming and data structures for high school students on the robotics team
-                </li>
-                <li>
-                  Provided strategy decisions for competitions based on the analysis of data for over 200 matches along with solid judgment and intuition
-                </li>
-                <li>
-                  Result-focused, with a drive to produce high quality work shown through the team's consistent placement within the top 20 FIRST Robotics Teams in Canada and three appearances at the FIRST Robotics World Championship
-                </li>
-              </ul>
-            </div>
-
-            <div class="resume-entry">
-                <div>
-                  <strong>Vice President</strong>
-                  <div><i>Music Activity Council</i></div>
-                </div>
-                <div class="resume-year">Sept 2018 - Jun 2022</div>
-              </div>
-            <div class="resume-bullets">
-              <ul>
-                <li>
-                  Planned, organized, and managed a music competition project from initiation to completion within budget, timelines, scope and resources
-                </li>
-                <li>
-                  Participated, contributed, and created events for and initiatives to support the music community
-                </li>
-                <li>
-                  Supported the development of an equitable, diverse and inclusive community
-                </li>
-              </ul>
-            </div>
-          </section>
-          <span class="word-caret" aria-hidden="true" />
-          </div>
-          </div>
-          <div class="word-status" aria-hidden="true">
-            <span>Page 1</span>
-            <span>Sec 1</span>
-            <span>1/1</span>
-            <span class="word-status-grow">At 1"   Ln 1   Col 1</span>
-            <span class="is-dim">REC</span>
-            <span class="is-dim">TRK</span>
-            <span class="is-dim">EXT</span>
-            <span class="is-dim">OVR</span>
-          </div>
-        </>
-      );
+      return <WordResume />;
     }
 
     if (id === "contact") {
@@ -1486,48 +1820,48 @@ export function App() {
     }
 
     if (id === "music") {
-      const [records, setRecords] = useState<MyRecord[]>([]);
+      const [music, setMusic] = useState<{ songs: MyRecord[]; albums: MyRecord[] } | null>(null);
       const [loadFailed, setLoadFailed] = useState(false);
+      const [musicKind, setMusicKind] = useState<MusicKind>("songs");
 
       useEffect(() => {
-        // Public Discogs collection: no API key needed, and the API allows cross-origin requests
-        fetch('https://api.discogs.com/users/SP4CER0CK/collection/folders/0/releases?per_page=100&sort=added&sort_order=desc')
+        // Served by src/server/spotify.ts (dev server locally, a Pages Function in production),
+        // which holds the Spotify credentials; both lists come back already in ranked order.
+        fetch("/api/spotify/top")
           .then((response) => {
             if (!response.ok) {
-              throw new Error('Network response was not ok');
+              throw new Error(`Top tracks request failed (${response.status})`);
             }
             return response.json();
           })
-          .then((data: any) => {
-            const extractedRecords: MyRecord[] = data.releases
-              .filter((release: any) => release.basic_information.formats.some((format: any) => format.name === 'Vinyl'))
-              .map((release: any) => ({
-                id: release.id,
-                title: release.basic_information.title,
-                // Discogs disambiguates artists with the same name as "Name (2)", so strip that
-                artist: release.basic_information.artists.map((artist: any) => artist.name.replace(/ \(\d+\)$/, '')).join(', '),
-                year: release.basic_information.year,
-                cover: release.basic_information.cover_image
-              }));
-
-            // Shuffle (Fisher-Yates) so the player starts on a different record each time the window opens.
-            for (let i = extractedRecords.length - 1; i > 0; i--) {
-              const j = Math.floor(Math.random() * (i + 1));
-              [extractedRecords[i], extractedRecords[j]] = [extractedRecords[j], extractedRecords[i]];
-            }
-            setRecords(extractedRecords);
+          .then((data: { tracks: MyRecord[]; albums: MyRecord[] }) => {
+            if (!data.tracks?.length) throw new Error("Spotify returned no top tracks");
+            setMusic({ songs: data.tracks, albums: data.albums ?? [] });
           })
           .catch((error) => {
-            console.error('Error fetching Discogs collection:', error);
+            console.error("Error fetching Spotify top tracks:", error);
             setLoadFailed(true);
           });
       }, []);
 
-      return <VinylPlayer records={records} status={loadFailed ? "error" : records.length ? "ready" : "loading"} />;
+      // Keyed by tab so switching lists starts the player again from the first entry.
+      return (
+        <VinylPlayer
+          key={musicKind}
+          kind={musicKind}
+          onKind={setMusicKind}
+          records={music?.[musicKind] ?? []}
+          status={loadFailed ? "error" : music ? "ready" : "loading"}
+        />
+      );
     }
 
     if (id === "games") {
       return <SteamLibrary />;
+    }
+
+    if (id === "clubs") {
+      return <ClubsNotebook />;
     }
 
     return <p>Empty window</p>;
@@ -1535,7 +1869,7 @@ export function App() {
 
   return (
     <main class="page">
-      <div class="desktop">
+      <div class={`desktop ${wallpaper.dark ? "is-dark" : ""}`} style={{ background: wallpaper.background }}>
         {icons.map((icon) => (
           <DraggableIcon
             key={icon.id}
@@ -1554,6 +1888,8 @@ export function App() {
             key={win.id}
             title={win.title}
             onClose={() => closeWindow(win.id)}
+            onMinimize={() => minimizeWindow(win.id)}
+            minimized={win.minimized}
             onFocus={() => bringToFront(win.id)}
             zIndex={100 + index}
             contentClass={WINDOW_CONTENT_CLASS[win.id]}
@@ -1577,46 +1913,86 @@ export function App() {
               <p>Use the icons on the desktop to open windows.</p>
               {isMobile ? (
                 <ul>
-                  <li>Tap an icon to open its associated window</li>
-                  <li>Use the taskbar buttons to switch between windows</li>
-                  <li>Every window has an icon in the taskbar at the bottom</li>
+                  <li>Tap an icon to open its window</li>
+                  <li>Minimize or close a window to get back to the desktop</li>
+                  <li>Open windows show on the taskbar at the bottom; tap one to bring it back</li>
+                  <li>Tap My Portfolio to change the background</li>
                 </ul>
               ) : (
                 <ul>
                   <li>Drag icons to move them around the desktop</li>
-                  <li>Click an icon to open its associated window</li>
-                  <li>Use the taskbar buttons to reopen windows</li>
-                  <li>Resize and drag windows by using the title bar and corner handle</li>
+                  <li>Click an icon to open its window</li>
+                  <li>Drag a window by its title bar, and resize it from any edge</li>
+                  <li>Open windows show on the taskbar; click one to bring it back or minimize it</li>
+                  <li>Click My Portfolio to change the background</li>
                 </ul>
               )}
+              <HelpDemo mobile={isMobile} />
               <p>Click the close button or anywhere outside this box to dismiss.</p>
             </div>
           </div>
         </div>
       ) : null}
 
+      {startOpen ? (
+        <>
+          <div class="start-backdrop" onClick={() => setStartOpen(false)} />
+          <div class="start-menu" role="menu" aria-label="Background">
+            <div class="start-menu-head">Background</div>
+            {WALLPAPERS.map((w) => (
+              <button
+                key={w.id}
+                class={`start-menu-item ${w.id === wallpaper.id ? "is-current" : ""}`}
+                role="menuitemradio"
+                aria-checked={w.id === wallpaper.id}
+                onClick={() => chooseWallpaper(w.id)}
+              >
+                <span class="start-menu-swatch" style={{ background: w.background }} />
+                <span class="start-menu-name">{w.name}</span>
+                <span class="start-menu-check" aria-hidden="true">{w.id === wallpaper.id ? "✓" : ""}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+
       <div class="taskbar">
-        <button class="start-button">
+        <button
+          class={`start-button ${startOpen ? "is-open" : ""}`}
+          aria-haspopup="menu"
+          aria-expanded={startOpen}
+          title="Change the background"
+          onClick={() => setStartOpen((open) => !open)}
+        >
           <span class="start-icon"></span>
           My Portfolio
         </button>
 
         <div class="taskbar-tasks">
-          {/* On phones every window gets a button, shown icon-only so all of them fit on screen. */}
-          {(isMobile ? icons : icons.slice(0, 4)).map((icon) => (
-            <button
-              class="task-button"
-              key={icon.id}
-              aria-label={icon.label}
-              title={icon.label}
-              onClick={() => openWindow(icon.id)}
-            >
-              <span>
-                <img src={icon.img} class="icon" alt="" />
-              </span>
-              <span class="task-label">{icon.label}</span>
-            </button>
-          ))}
+          {/* One button per open window, in the same order as the desktop icons so they don't
+              shuffle as windows come to the front. The front window's button looks pressed:
+              clicking it minimizes the window, clicking any other brings that window forward
+              (and back on screen if it was minimized). */}
+          {icons
+            .filter((icon) => openWindows.some((w) => w.id === icon.id))
+            .map((icon) => {
+              const active = icon.id === activeWindowId;
+              return (
+                <button
+                  class={`task-button ${active ? "is-active" : ""}`}
+                  key={icon.id}
+                  aria-label={icon.label}
+                  aria-pressed={active}
+                  title={icon.label}
+                  onClick={() => (active ? minimizeWindow(icon.id) : openWindow(icon.id))}
+                >
+                  <span>
+                    <img src={icon.img} class="icon" alt="" />
+                  </span>
+                  <span class="task-label">{icon.label}</span>
+                </button>
+              );
+            })}
         </div>
 
         <div class="taskbar-spacer" />

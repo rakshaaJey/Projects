@@ -3,6 +3,7 @@ import preact from '@preact/preset-vite'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
 import { handleSuggest } from './src/server/suggest.ts'
+import { handleTopTracks } from './src/server/spotify.ts'
 
 // Extra HTML entry points besides the root desktop page. Each lives in
 // `<name>/index.html` and is served at `/<name>/`.
@@ -163,6 +164,23 @@ function aiSuggestEndpoint(env: Record<string, string>): Plugin {
   return { name: 'ai-suggest-endpoint', configureServer: attach, configurePreviewServer: attach }
 }
 
+// LOCAL ONLY: the Spotify top-tracks endpoint for the desktop page's music window. In production
+// the same handler runs as the Cloudflare Pages Function in functions/api/spotify/top.ts.
+function spotifyEndpoint(env: Record<string, string>): Plugin {
+  if (!env.SPOTIFY_CLIENT_ID || !env.SPOTIFY_CLIENT_SECRET || !env.SPOTIFY_REFRESH_TOKEN) {
+    console.warn('[music] SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET or SPOTIFY_REFRESH_TOKEN is not set in .env; the music window will show an error. See .env.example.')
+  }
+  const attach = (server: { middlewares: { use: (path: string, fn: (req: any, res: any) => void) => void } }) => {
+    server.middlewares.use('/api/spotify/top', async (_req, res) => {
+      const out = await handleTopTracks(env)
+      res.statusCode = out.status
+      res.setHeader('Content-Type', 'application/json')
+      res.end(await out.text())
+    })
+  }
+  return { name: 'spotify-endpoint', configureServer: attach, configurePreviewServer: attach }
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ command, mode }) => {
   // `.env` is only consulted when running a local server (`vite` / `vite preview`).
@@ -171,7 +189,7 @@ export default defineConfig(({ command, mode }) => {
   const env = isLocalServer ? loadEnv(mode, process.cwd(), '') : {}
   const proxy = isLocalServer ? apiProxies(env) : undefined
   return {
-    plugins: [preact(), trailingSlashRedirect(), ...(isLocalServer ? [aiSuggestEndpoint(env), curlProxy(env)] : [])],
+    plugins: [preact(), trailingSlashRedirect(), ...(isLocalServer ? [aiSuggestEndpoint(env), spotifyEndpoint(env), curlProxy(env)] : [])],
     server: { proxy },
     preview: { proxy },
     build: {

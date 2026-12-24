@@ -63,7 +63,10 @@ export function DraggableIcon({ id, img, label, x, y, onMove, onClick }: Draggab
       }
     }
 
-    function handleTouchEnd() {
+    function handleTouchEnd(e: TouchEvent) {
+      // Stops the browser following the touch with a made-up mouse click, which would land on
+      // whatever the window that just opened put under the finger.
+      if (e.cancelable) e.preventDefault();
       setDragging(false);
       if (isClick) {
         onClick?.();
@@ -72,16 +75,23 @@ export function DraggableIcon({ id, img, label, x, y, onMove, onClick }: Draggab
       }
     }
 
+    // The system took the touch over (a gesture, an incoming call): drop the icon where it was.
+    function handleTouchCancel() {
+      setDragging(false);
+    }
+
     window.addEventListener("mousemove", handleMouseMove);
     window.addEventListener("mouseup", handleMouseUp);
     window.addEventListener("touchmove", handleTouchMove, { passive: true });
-    window.addEventListener("touchend", handleTouchEnd);
+    window.addEventListener("touchend", handleTouchEnd, { passive: false });
+    window.addEventListener("touchcancel", handleTouchCancel);
 
     return () => {
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("mouseup", handleMouseUp);
       window.removeEventListener("touchmove", handleTouchMove);
       window.removeEventListener("touchend", handleTouchEnd);
+      window.removeEventListener("touchcancel", handleTouchCancel);
     };
   }, [dragging, offset.x, offset.y, tempPos.x, tempPos.y]);
 
@@ -95,7 +105,7 @@ export function DraggableIcon({ id, img, label, x, y, onMove, onClick }: Draggab
       onMouseDown={handleMouseDown}
       onTouchStart={handleTouchStart}
     >
-      <img src={img} />
+      <img src={img} alt="" draggable={false} />
       <span>{label}</span>
     </div>
   );
